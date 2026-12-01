@@ -6,8 +6,8 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [
-    { "source": "/search", "destination": "/index.html" },
-    { "source": "/library", "destination": "/index.html" },
-    { "source": "/library/:tab", "destination": "/index.html" }
+    { "source": "/search", "destination": "/" },
+    { "source": "/library", "destination": "/" },
+    { "source": "/library/:tab", "destination": "/" }
   ]
 }

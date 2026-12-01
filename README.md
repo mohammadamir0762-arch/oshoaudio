@@ -18,6 +18,13 @@ oshoworld.com. This project keeps only a small list of titles and links
   (set automatically when you click Download, or from the ⋯ menu). Series show
   "3 of 11 listened" with *Mark all* and Undo.
 - **My library** has three tabs: In progress, Listened, Downloaded.
+- **Share a moment**: Share in the player, a discourse's ⋯ menu, or a series page. The link
+  (`/series/<slug>?d=3&t=1395`) opens that discourse at that moment, with a Play button. Phones
+  use the normal share sheet (WhatsApp etc.); computers copy the link.
+- **Install as an app**: icon, full-screen and fast start via `manifest.webmanifest` and `sw.js`.
+  Returning visitors see a "Get the app" card: an Install button on Android/Chrome, and
+  *Share → Add to Home Screen* steps on iPhone. Home-screen apps on iPhone also escape Safari's
+  7-day clean-up of saved data.
 - **Optional Google sign-in** to keep all of the above safe and synced across devices.
   Without it, everything still works and is saved in the visitor's browser.
 
@@ -30,6 +37,8 @@ public/                     ← the website
   js/library.js             ← progress & marks (saved in the browser)
   js/cloud.js               ← optional Google sign-in + sync (Firebase)
   data/catalog.json         ← the discourse list
+  manifest.webmanifest, icons/  ← app name and icons for "install as an app"
+  sw.js                     ← keeps the site's own files on the device (never touches audio)
 scripts/build.mjs           ← builds dist/: a real page per series & master, sitemap, robots.txt
 scripts/sync.mjs            ← rebuilds catalog.json from oshoworld.com
 scripts/serve.mjs           ← local server

@@ -315,6 +315,8 @@ function viewHome() {
         ${tracksHTML(resume.slice(0, 4), { showSeries: true })}
       </section>` : ''}
 
+    ${showInstallCard() ? installCardHTML() : ''}
+
     <div class="filterbar"><span class="filter-label">Show</span>${langSegHTML()}</div>
 
     ${masters.length ? `
@@ -421,6 +423,7 @@ function viewSeries(slug) {
         ${chips ? `<div class="chips">${chips}</div>` : ''}
         <div class="actions">
           ${play}
+          <button class="btn btn-ghost" type="button" data-action="share-series" data-series="${s.id}">${ICON.share}Share</button>
           <a class="btn btn-ghost" href="${esc(`${CONFIG.source}/${s.slug}`)}" target="_blank" rel="noopener">View on oshoworld.com ${ICON.external}</a>
         </div>
       </div>
@@ -577,6 +580,7 @@ function showRoute(scrollY) {
   closeSheet({ restoreFocus: false });
   render();
   window.scrollTo(0, scrollY);
+  openSharedMoment();
 }
 window.addEventListener('popstate', (e) => showRoute(e.state?.scroll ?? 0));
 
@@ -680,6 +684,7 @@ function trackMenu(anchor, t) {
     { act: 'listened', key: t.key, icon: ICON.checkCircle, label: e.l ? 'Mark as not listened' : 'Mark as listened' },
     { act: 'downloaded', key: t.key, icon: ICON.download, label: e.d ? 'Remove “downloaded” mark' : 'Mark as downloaded' },
     e.p > 0 ? { act: 'restart', key: t.key, icon: ICON.restart, label: 'Clear progress' } : null,
+    { act: 'share', key: t.key, icon: ICON.share, label: 'Share this discourse' },
     { sep: true },
     onThisSeries ? null : { href: seriesHref(t.s), icon: ICON.list, label: 'Go to series' },
     { href: `${CONFIG.source}/${t.slug}`, external: true, icon: ICON.external, label: 'Open on oshoworld.com' },
@@ -692,6 +697,9 @@ function onMenuAction(act, key, value) {
   switch (act) {
     case 'speed':
       setRate(Number(value));
+      break;
+    case 'share':
+      shareTrack(t, P.t === t ? audio.currentTime : 0);
       break;
     case 'listened':
       library.setListened(t.key, !e.l);
@@ -722,12 +730,13 @@ let rate = store.get('rate', 1);
 
 const duration = () => (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : P.t?.secs || 0);
 
-function loadTrack(t, { autoplay = true } = {}) {
+function loadTrack(t, { autoplay = true, at = null } = {}) {
   if (!t) return;
   if (P.t && audio.currentTime && !audio.ended) library.setPosition(P.t.key, audio.currentTime);
   P.t = t;
   const e = library.get(t.key);
-  P.pendingSeek = e.p > 5 && (!t.secs || e.p < t.secs - 20) ? e.p : 0;
+  if (at != null) P.pendingSeek = Math.max(0, Math.min(at, t.secs ? t.secs - 5 : at)); // a shared moment
+  else P.pendingSeek = e.p > 5 && (!t.secs || e.p < t.secs - 20) ? e.p : 0;
   P.lastSaved = P.pendingSeek;
 
   audio.src = t.url;
@@ -1137,6 +1146,113 @@ cloud.onChange(() => {
   if (parseRoute().name === 'library') scheduleRender();
 });
 
+/* ================= sharing ================= */
+
+/** /series/<slug>?d=<discourse number>&t=<seconds>: opens that discourse at that moment. */
+function shareUrl(t, at = 0) {
+  const url = new URL(seriesHref(t.s), location.origin);
+  url.searchParams.set('d', String(t.i + 1));
+  if (at >= 5) url.searchParams.set('t', String(Math.floor(at)));
+  return url.href;
+}
+
+function shareTrack(t, at = 0) {
+  const from = at >= 5 ? ` from ${fmtTime(at)}` : '';
+  shareLink({ title: t.title, text: `Listen to Osho: "${t.title}"${from}`, url: shareUrl(t, at) });
+}
+
+/** Phone share sheet (WhatsApp etc.) when available, otherwise copy the link. */
+async function shareLink({ title, text, url }) {
+  if (navigator.share) {
+    try {
+      await navigator.share({ title, text, url });
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return; // closed the share sheet
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(`${text}\n${url}`);
+    toast('Link copied. Paste it into WhatsApp, a message or anywhere.');
+  } catch {
+    toast(url, null, 12000);
+  }
+}
+
+/** Someone opened a shared link: load that discourse at that moment and offer to play. */
+function openSharedMoment() {
+  const { name, arg } = parseRoute();
+  const params = new URLSearchParams(location.search);
+  if (name !== 'series' || !params.has('d')) return;
+  history.replaceState(history.state, '', location.pathname); // don't re-open it on Back/refresh
+  const t = DB.bySlug.get(arg)?.tracks[Number(params.get('d')) - 1];
+  if (!t) return;
+  const at = Math.max(0, Number(params.get('t')) || 0);
+  loadTrack(t, { autoplay: false, at });
+  requestAnimationFrame(() =>
+    $(`.track[data-key="${CSS.escape(t.key)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+  );
+  toast(`Shared with you: ${t.title}${at >= 5 ? `, from ${fmtTime(at)}` : ''}`, { label: 'Play', run: () => play() }, 20000);
+}
+
+/* ================= install as an app ================= */
+
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let installPrompt = null; // Android/Chrome's install dialog, saved for our button
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  scheduleRender();
+});
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  store.set('installDismissedAt', Date.now());
+  scheduleRender();
+  toast('Installed. Open Discourse Library from your home screen.');
+});
+
+/** Offer the app to visitors who come back or have started listening; not on every first visit. */
+function showInstallCard() {
+  if (isStandalone() || !(installPrompt || isIOS)) return false;
+  if (Date.now() - store.get('installDismissedAt', 0) < 30 * 864e5) return false; // asked again after 30 days
+  return store.get('visits', 0) >= 2 || library.entries().length > 0;
+}
+
+function installCardHTML() {
+  const how = isIOS
+    ? `Tap <b>Share</b> <span class="inline-icon">${ICON.share}</span> in Safari, then <b>Add to Home Screen</b>. It opens full-screen, like an app, and keeps your progress safe.`
+    : 'Open it from your home screen in one tap, full-screen like an app.';
+  return `<aside class="install-card">
+    <img class="install-icon" src="/icons/icon-192.png" alt="" width="48" height="48">
+    <div class="install-text"><b>Get the app</b><span>${how}</span></div>
+    ${installPrompt ? '<button class="btn btn-primary" type="button" data-action="install">Install</button>' : ''}
+    <button class="icon-btn" type="button" data-action="install-dismiss" aria-label="Not now">${ICON.close}</button>
+  </aside>`;
+}
+
+async function installApp() {
+  if (!installPrompt) return installInfo();
+  installPrompt.prompt();
+  const { outcome } = await installPrompt.userChoice;
+  installPrompt = null;
+  if (outcome === 'dismissed') store.set('installDismissedAt', Date.now());
+  scheduleRender();
+}
+
+function installInfo() {
+  if (isStandalone()) return toast("You're already using the app.");
+  if (installPrompt) return installApp();
+  toast(
+    isIOS
+      ? 'In Safari, tap Share (the square with an arrow), then "Add to Home Screen".'
+      : 'In your browser menu (⋮), choose "Install app" or "Add to Home screen".',
+    null,
+    9000,
+  );
+}
+
 /* ================= global events ================= */
 
 function playKey(key) {
@@ -1241,6 +1357,19 @@ document.addEventListener('click', (e) => {
       case 'mark-current':
         if (P.t) library.setListened(P.t.key, !library.get(P.t.key).l);
         return;
+      case 'share-current':
+        if (P.t) shareTrack(P.t, audio.currentTime);
+        return;
+      case 'share-series': {
+        const s = DB.byId.get(act.dataset.series);
+        if (s) shareLink({ title: s.main, text: `Osho's discourses: "${s.main}"${s.alt ? ` (${s.alt})` : ''}, ${plural(s.count, 'talk')}`, url: location.origin + seriesHref(s) });
+        return;
+      }
+      case 'install': return installApp();
+      case 'install-info': return installInfo();
+      case 'install-dismiss':
+        store.set('installDismissedAt', Date.now());
+        return render({ keepFocus: true });
       case 'signin': return signIn();
       case 'more':
         state.limit += CONFIG.pageSize;
@@ -1395,10 +1524,26 @@ function paintStaticIcons() {
   set('[data-action="sheet-close"]', ICON.chevronDown);
   set('.player [data-player-dl]', ICON.download);
   set('.sheet [data-player-dl]', `${ICON.download}<span>Download</span>`);
+  set('[data-action="share-current"]', `${ICON.share}<span>Share</span>`);
   $('#sleep-icon').innerHTML = ICON.moon;
   $('#q-clear').innerHTML = ICON.close;
   $('#nav-library').innerHTML = `${ICON.library}<span class="nav-label">Library</span>`;
   $('#nav-library').setAttribute('aria-label', 'My library');
+}
+
+// Count visits (once per browser session) so the "Get the app" card only shows to returning listeners.
+try {
+  if (!sessionStorage.getItem('visitCounted')) {
+    sessionStorage.setItem('visitCounted', '1');
+    store.set('visits', store.get('visits', 0) + 1);
+  }
+} catch {
+  /* storage unavailable */
+}
+
+// Lets the site open fast (and offline) once installed. Audio always streams from oshoworld.com.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('Offline support unavailable:', err)));
 }
 
 paintStaticIcons();
@@ -1425,6 +1570,7 @@ paintAccount();
   render();
   const last = DB.trackByKey.get(store.get('last', null));
   if (last) loadTrack(last, { autoplay: false });
+  openSharedMoment(); // a shared link wins over the last-played discourse
 
   await cloudInit;
   authSettled = true;

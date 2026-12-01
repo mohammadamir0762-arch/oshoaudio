@@ -241,6 +241,27 @@ main { flex: 1; width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 8p
   .az button { min-width: 33px; height: 34px; padding: 0 8px; font-size: 13.5px; }
 }
 
+.install-card {
+  position: relative;
+  display: flex; align-items: center; gap: 14px;
+  margin-top: 32px; padding: 14px 52px 14px 16px;
+  border-radius: 14px; background: var(--surface); border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.install-icon { width: 48px; height: 48px; border-radius: 12px; flex: none; }
+.install-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; font-size: 14px; color: var(--muted); }
+.install-text b { color: var(--text); }
+.install-text > b { font-size: 15px; }
+.install-card [data-action="install-dismiss"] { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; }
+.inline-icon { display: inline-flex; vertical-align: -3px; }
+.inline-icon svg { width: 16px; height: 16px; }
+@media (max-width: 520px) {
+  .install-card { flex-wrap: wrap; align-items: flex-start; }
+  .install-text { flex-basis: calc(100% - 62px); }
+  .install-card .btn-primary { width: 100%; margin-right: -36px; }
+}
+.footer-link { font-size: 13px; color: var(--muted); }
+
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .chip {
   display: inline-flex; align-items: center; gap: 6px;

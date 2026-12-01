@@ -28,8 +28,10 @@ jobs:
             echo "Catalog unchanged."
             exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Commit as the repo owner (GitHub's private noreply address, so no real email is exposed).
+          # This also lets Vercel deploy the update: on the free plan it only deploys commits by you.
+          git config user.name "Mohammad Amir"
+          git config user.email "260230623+mohammadamir0762-arch@users.noreply.github.com"
           git add public/data/catalog.json
           git commit -m "Update discourse catalog"
           git push

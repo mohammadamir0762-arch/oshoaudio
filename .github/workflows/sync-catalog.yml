@@ -1,0 +1,35 @@
+name: Sync catalog
+
+# Refreshes public/data/catalog.json from oshoworld.com once a week, so new
+# discourses they add show up here automatically. Commits only when the list
+# actually changed; your host (Vercel, Netlify, Cloudflare Pages, GitHub Pages)
+# redeploys on that commit.
+
+on:
+  schedule:
+    - cron: "0 3 * * 1" # Mondays 03:00 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/sync.mjs
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- public/data/catalog.json; then
+            echo "Catalog unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/catalog.json
+          git commit -m "Update discourse catalog"
+          git push

@@ -1,0 +1,14 @@
+{
+  "name": "discourse-library",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Search, stream and download Osho's audio discourses — a new UI over the oshoworld.com archive.",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "sync": "node scripts/sync.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

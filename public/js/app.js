@@ -315,8 +315,6 @@ function viewHome() {
         ${tracksHTML(resume.slice(0, 4), { showSeries: true })}
       </section>` : ''}
 
-    ${showInstallCard() ? installCardHTML() : ''}
-
     <div class="filterbar"><span class="filter-label">Show</span>${langSegHTML()}</div>
 
     ${masters.length ? `
@@ -1195,64 +1193,6 @@ function openSharedMoment() {
   toast(`Shared with you: ${t.title}${at >= 5 ? `, from ${fmtTime(at)}` : ''}`, { label: 'Play', run: () => play() }, 20000);
 }
 
-/* ================= install as an app ================= */
-
-const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-let installPrompt = null; // Android/Chrome's install dialog, saved for our button
-
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  installPrompt = e;
-  scheduleRender();
-});
-window.addEventListener('appinstalled', () => {
-  installPrompt = null;
-  store.set('installDismissedAt', Date.now());
-  scheduleRender();
-  toast('Installed. Open Discourse Library from your home screen.');
-});
-
-/** Offer the app to visitors who come back or have started listening; not on every first visit. */
-function showInstallCard() {
-  if (isStandalone() || !(installPrompt || isIOS)) return false;
-  if (Date.now() - store.get('installDismissedAt', 0) < 30 * 864e5) return false; // asked again after 30 days
-  return store.get('visits', 0) >= 2 || library.entries().length > 0;
-}
-
-function installCardHTML() {
-  const how = isIOS
-    ? `Tap the <b>Share</b> button <span class="inline-icon">${ICON.share}</span>, then <b>Add to Home Screen</b>. It opens full-screen, like an app, and keeps your progress safe.`
-    : 'Open it from your home screen in one tap, full-screen like an app.';
-  return `<aside class="install-card">
-    <img class="install-icon" src="/icons/icon-192.png" alt="" width="48" height="48">
-    <div class="install-text"><b>Get the app</b><span>${how}</span></div>
-    ${installPrompt ? '<button class="btn btn-primary" type="button" data-action="install">Install</button>' : ''}
-    <button class="icon-btn" type="button" data-action="install-dismiss" aria-label="Not now">${ICON.close}</button>
-  </aside>`;
-}
-
-async function installApp() {
-  if (!installPrompt) return installInfo();
-  installPrompt.prompt();
-  const { outcome } = await installPrompt.userChoice;
-  installPrompt = null;
-  if (outcome === 'dismissed') store.set('installDismissedAt', Date.now());
-  scheduleRender();
-}
-
-function installInfo() {
-  if (isStandalone()) return toast("You're already using the app.");
-  if (installPrompt) return installApp();
-  toast(
-    isIOS
-      ? 'Tap the Share button (the square with an arrow), then "Add to Home Screen". Works in Safari and Chrome.'
-      : 'In your browser menu (⋮), choose "Install app" or "Add to Home screen".',
-    null,
-    9000,
-  );
-}
-
 /* ================= global events ================= */
 
 function playKey(key) {
@@ -1365,11 +1305,6 @@ document.addEventListener('click', (e) => {
         if (s) shareLink({ title: s.main, text: `Osho's discourses: "${s.main}"${s.alt ? ` (${s.alt})` : ''}, ${plural(s.count, 'talk')}`, url: location.origin + seriesHref(s) });
         return;
       }
-      case 'install': return installApp();
-      case 'install-info': return installInfo();
-      case 'install-dismiss':
-        store.set('installDismissedAt', Date.now());
-        return render({ keepFocus: true });
       case 'signin': return signIn();
       case 'more':
         state.limit += CONFIG.pageSize;
@@ -1531,19 +1466,15 @@ function paintStaticIcons() {
   $('#nav-library').setAttribute('aria-label', 'My library');
 }
 
-// Count visits (once per browser session) so the "Get the app" card only shows to returning listeners.
-try {
-  if (!sessionStorage.getItem('visitCounted')) {
-    sessionStorage.setItem('visitCounted', '1');
-    store.set('visits', store.get('visits', 0) + 1);
+// An earlier version saved the site's files with a service worker; remove it and its saved copies.
+navigator.serviceWorker?.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {});
+window.caches?.keys().then((keys) => keys.forEach((k) => k.startsWith('discourse-library') && caches.delete(k))).catch(() => {});
+for (const k of ['visits', 'installDismissedAt']) {
+  try {
+    localStorage.removeItem(k);
+  } catch {
+    /* ignore */
   }
-} catch {
-  /* storage unavailable */
-}
-
-// Lets the site open fast (and offline) once installed. Audio always streams from oshoworld.com.
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('Offline support unavailable:', err)));
 }
 
 paintStaticIcons();

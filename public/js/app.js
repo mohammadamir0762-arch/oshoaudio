@@ -1222,7 +1222,7 @@ function showInstallCard() {
 
 function installCardHTML() {
   const how = isIOS
-    ? `Tap <b>Share</b> <span class="inline-icon">${ICON.share}</span> in Safari, then <b>Add to Home Screen</b>. It opens full-screen, like an app, and keeps your progress safe.`
+    ? `Tap the <b>Share</b> button <span class="inline-icon">${ICON.share}</span>, then <b>Add to Home Screen</b>. It opens full-screen, like an app, and keeps your progress safe.`
     : 'Open it from your home screen in one tap, full-screen like an app.';
   return `<aside class="install-card">
     <img class="install-icon" src="/icons/icon-192.png" alt="" width="48" height="48">
@@ -1246,7 +1246,7 @@ function installInfo() {
   if (installPrompt) return installApp();
   toast(
     isIOS
-      ? 'In Safari, tap Share (the square with an arrow), then "Add to Home Screen".'
+      ? 'Tap the Share button (the square with an arrow), then "Add to Home Screen". Works in Safari and Chrome.'
       : 'In your browser menu (⋮), choose "Install app" or "Add to Home screen".',
     null,
     9000,

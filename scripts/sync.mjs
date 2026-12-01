@@ -14,6 +14,7 @@
 import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cleanTrackTitle } from '../public/js/shared.js';
 
 const ORIGIN = 'https://oshoworld.com';
 const API = `${ORIGIN}/api/server/audio`;
@@ -112,7 +113,7 @@ async function main() {
         .filter((a) => a.file && !seen.has(a.file) && seen.add(a.file)) // their data lists a few files twice
         .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
         // [title, duration, mp3 url, oshoworld page slug]
-        .map((a) => [clean(a.title), a.duration || '', absUrl(a.file), a.slug || '']);
+        .map((a) => [cleanTrackTitle(clean(a.title)), a.duration || '', absUrl(a.file), a.slug || '']);
     } catch (err) {
       failed.push(`${s.title}: ${err.message}`);
       s.tracks = previous.get(s.id) ?? [];

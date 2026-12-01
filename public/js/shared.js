@@ -57,6 +57,13 @@ export function splitTitle(title) {
   return { main: main || title, alt };
 }
 
+/** Some discourse titles in oshoworld's data are file names: "OSHO-Agyat_Ki_Aur_02" → "Agyat Ki Aur 02". */
+export function cleanTrackTitle(title) {
+  const t = String(title ?? '').trim();
+  if (!/_|^OSHO[-_]/i.test(t)) return t;
+  return t.replace(/^OSHO[-_\s]+/i, '').replace(/_+/g, ' ').replace(/\s+/g, ' ').trim() || t;
+}
+
 /** Lowercase, strip Latin accents and punctuation, drop leading zeros ("01" → "1"). */
 export function norm(s) {
   return String(s)

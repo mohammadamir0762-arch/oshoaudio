@@ -8,18 +8,15 @@
 import { CONFIG } from './config.js';
 import { library } from './library.js';
 import { cloud } from './cloud.js';
+import {
+  esc, nf, plural, seriesCount, LANG_NAME, seriesHref, masterHref,
+  parseDur, fmtTime, fmtHours, splitTitle, norm, hueFor, ICON, artHTML, coverHTML,
+} from './shared.js';
 
 /* ================= helpers ================= */
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
-const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
-const nf = new Intl.NumberFormat('en');
-const plural = (n, word) => `${nf.format(n)} ${word}${n === 1 ? '' : 's'}`;
-const seriesCount = (n) => `${nf.format(n)} series`;
-const seriesHref = (s) => `#/series/${encodeURIComponent(s.slug)}`;
-const LANG_NAME = { en: 'English', hi: 'Hindi' };
 
 const store = {
   get(key, fallback) {
@@ -39,83 +36,6 @@ const store = {
   },
 };
 
-const parseDur = (s) => String(s || '').split(':').reduce((acc, p) => acc * 60 + (Number(p) || 0), 0);
-function fmtTime(sec) {
-  sec = Math.max(0, Math.floor(Number.isFinite(sec) ? sec : 0));
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = String(sec % 60).padStart(2, '0');
-  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
-}
-function fmtHours(sec) {
-  const h = Math.floor(sec / 3600);
-  const m = Math.max(h ? 0 : 1, Math.round((sec % 3600) / 60));
-  if (!h) return `${m} min`;
-  return m ? `${h} h ${m} min` : `${h} h`;
-}
-
-/** "Anahad Mein Bisram (अनहद में बिसराम) #1-10" → { main: "Anahad Mein Bisram", alt: "अनहद में बिसराम" } */
-function splitTitle(title) {
-  let main = String(title)
-    .replace(/\s*#\s*[\d\s,&-]+$/, '') // "# 1-10"
-    .replace(/\s+0\d*\s*-\s*\d+$/, '') // "01-127"
-    .trim();
-  let alt = '';
-  // Hindi name in brackets, possibly nested: "Dariyadas (दरियादास (बिहारवाले))"
-  const m =
-    main.match(/^(.*?)\s*\((.*[ऀ-ॿ].*)\)$/) ??
-    main.match(/^(.*?)\s*\(([^()]*[ऀ-ॿ][^()]*)\)\s*(.*)$/);
-  if (m) {
-    main = `${m[1]} ${m[3] ?? ''}`.trim();
-    alt = m[2].trim();
-  }
-  return { main: main || title, alt };
-}
-
-/** Lowercase, strip Latin accents and punctuation, drop leading zeros ("01" → "1"). */
-function norm(s) {
-  return String(s)
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
-    .replace(/(^| )0+(?=\d)/g, '$1')
-    .trim();
-}
-
-const HUES = [356, 12, 26, 38, 158, 186, 212, 236, 268, 318];
-function hueFor(str) {
-  let h = 0;
-  for (const c of str) h = (h * 31 + c.codePointAt(0)) >>> 0;
-  return HUES[h % HUES.length];
-}
-
-const stroke = (d, w = 1.8) =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const ICON = {
-  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.6v12.8a1 1 0 0 0 1.52.85l10.2-6.4a1 1 0 0 0 0-1.7L9.52 4.75A1 1 0 0 0 8 5.6Z"/></svg>',
-  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
-  prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5v13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path fill="currentColor" d="M18.5 6.3v11.4a1 1 0 0 1-1.55.83l-8.4-5.7a1 1 0 0 1 0-1.66l8.4-5.7a1 1 0 0 1 1.55.83Z"/></svg>',
-  next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5.5v13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path fill="currentColor" d="M5.5 6.3v11.4a1 1 0 0 0 1.55.83l8.4-5.7a1 1 0 0 0 0-1.66l-8.4-5.7A1 1 0 0 0 5.5 6.3Z"/></svg>',
-  rew: stroke('<path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5"/><path d="M4 3.5v4h4"/><text x="12.4" y="15.3" text-anchor="middle" font-size="7.2" font-weight="700" font-family="Inter, sans-serif" fill="currentColor" stroke="none">15</text>', 1.7),
-  fwd: stroke('<path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5"/><path d="M20 3.5v4h-4"/><text x="11.6" y="15.3" text-anchor="middle" font-size="7.2" font-weight="700" font-family="Inter, sans-serif" fill="currentColor" stroke="none">30</text>', 1.7),
-  restart: stroke('<path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5"/><path d="M4 3.5v4h4"/>'),
-  download: stroke('<path d="M12 4v11"/><path d="m7 10.5 5 5 5-5"/><path d="M5 19.5h14"/>'),
-  check: stroke('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 2.2),
-  checkCircle: stroke('<circle cx="12" cy="12" r="8.5"/><path d="m8.4 12.3 2.5 2.5 4.8-5"/>'),
-  more: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg>',
-  close: stroke('<path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/>'),
-  back: stroke('<path d="M15 18l-6-6 6-6"/>', 2),
-  chevronDown: stroke('<path d="m6 9 6 6 6-6"/>', 2),
-  external: stroke('<path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>'),
-  list: stroke('<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.5" cy="6.5" r=".6" fill="currentColor"/><circle cx="4.5" cy="12" r=".6" fill="currentColor"/><circle cx="4.5" cy="17.5" r=".6" fill="currentColor"/>'),
-  library: stroke('<path d="M6.5 4h11a1 1 0 0 1 1 1v15l-6.5-4-6.5 4V5a1 1 0 0 1 1-1Z"/>'),
-  signOut: stroke('<path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14"/><path d="M10 16.5 5.5 12 10 7.5"/><path d="M5.5 12H15"/>'),
-  moon: stroke('<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/>'),
-  sun: stroke('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>'),
-  google: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.56-5.17 3.56-8.81Z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.13 0-5.78-2.11-6.72-4.95H1.27v3.1A12 12 0 0 0 12 24Z"/><path fill="#FBBC05" d="M5.28 14.29a7.2 7.2 0 0 1 0-4.58v-3.1H1.27a12 12 0 0 0 0 10.78l4.01-3.1Z"/><path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.59 1.8l3.44-3.44A11.97 11.97 0 0 0 12 0 12 12 0 0 0 1.27 6.61l4.01 3.1C6.22 6.88 8.87 4.77 12 4.77Z"/></svg>',
-};
-
 /* ================= data ================= */
 
 const DB = {
@@ -130,7 +50,7 @@ const DB = {
 };
 
 async function loadData() {
-  const res = await fetch('data/catalog.json', { cache: 'no-cache' });
+  const res = await fetch('/data/catalog.json', { cache: 'no-cache' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const raw = await res.json();
   DB.updatedAt = raw.updatedAt;
@@ -260,17 +180,6 @@ function runSearch(query) {
 
 /* ================= templates ================= */
 
-/** Generated artwork, with the real cover image on top when there is one. */
-function artHTML(s) {
-  const art = `<div class="art" style="--h:${s.hue}" aria-hidden="true">
-      <span class="art-tag">${s.lang === 'hi' ? 'Hindi' : 'English'}</span>
-      <span class="art-title">${esc(s.main)}</span>
-      ${s.alt ? `<span class="art-alt" lang="hi">${esc(s.alt)}</span>` : '<span></span>'}
-    </div>`;
-  const img = s.image ? `<img src="${esc(s.image)}" alt="" loading="lazy" decoding="async">` : '';
-  return art + img;
-}
-const coverHTML = (s) => `<div class="cover">${artHTML(s)}</div>`;
 
 function cardHTML(s) {
   const bits = [s.isGroup ? plural(s.children.length, 'volume') : plural(s.count, 'discourse')];
@@ -340,7 +249,7 @@ function trackHTML(t, { showSeries = false } = {}) {
 }
 const tracksHTML = (list, opts) => `<ol class="tracks">${list.map((t) => trackHTML(t, opts)).join('')}</ol>`;
 
-const backHTML = `<a class="back" href="#/" data-action="nav-back">${ICON.back}Back</a>`;
+const backHTML = `<a class="back" href="/" data-action="nav-back">${ICON.back}Back</a>`;
 
 function syncLineHTML() {
   if (!cloud.enabled) return '<p class="sync-line">Saved in this browser.</p>';
@@ -402,7 +311,7 @@ function viewHome() {
     ${hero}
     ${resume.length ? `
       <section class="section">
-        <div class="section-head"><h2>Continue listening</h2>${resume.length > 4 ? `<a class="see-all" href="#/library/progress">See all ${resume.length}</a>` : ''}</div>
+        <div class="section-head"><h2>Continue listening</h2>${resume.length > 4 ? `<a class="see-all" href="/library/progress">See all ${resume.length}</a>` : ''}</div>
         ${tracksHTML(resume.slice(0, 4), { showSeries: true })}
       </section>` : ''}
 
@@ -412,7 +321,7 @@ function viewHome() {
       <section class="section">
         <div class="section-head"><h2>Explore by master &amp; theme</h2></div>
         <div class="chips">${shownMasters.map((m) => `
-          <a class="chip" href="#/master/${encodeURIComponent(m.slug)}">${esc(m.main)}${m.alt ? ` <span lang="hi" class="muted">${esc(m.alt)}</span>` : ''} <small>${m.series.length}</small></a>`).join('')}
+          <a class="chip" href="${masterHref(m)}">${esc(m.main)}${m.alt ? ` <span lang="hi" class="muted">${esc(m.alt)}</span>` : ''} <small>${m.series.length}</small></a>`).join('')}
           ${shownMasters.length < masters.length ? `<button class="chip chip-more" type="button" data-action="all-masters">+ ${masters.length - shownMasters.length} more</button>` : ''}
         </div>
       </section>` : ''}
@@ -473,7 +382,7 @@ function viewSeries(slug) {
     .join(' · ');
   const chips = [
     parent ? `<a class="chip" href="${seriesHref(parent)}">Part of ${esc(parent.main)}</a>` : '',
-    ...s.masters.map((m) => `<a class="chip" href="#/master/${encodeURIComponent(m.slug)}">${esc(m.main)}</a>`),
+    ...s.masters.map((m) => `<a class="chip" href="${masterHref(m)}">${esc(m.main)}</a>`),
   ].join('');
 
   let play = '';
@@ -563,18 +472,18 @@ function viewLibrary(tab) {
       ${syncLineHTML()}
     </section>
     <nav class="tabs" aria-label="Library sections">
-      ${Object.entries(LIB_TABS).map(([k, v]) => `<a class="tab" href="#/library/${k}"${k === tab ? ' aria-current="page"' : ''}>${v.label}<span class="count">${lists[k].length}</span></a>`).join('')}
+      ${Object.entries(LIB_TABS).map(([k, v]) => `<a class="tab" href="/library/${k}"${k === tab ? ' aria-current="page"' : ''}>${v.label}<span class="count">${lists[k].length}</span></a>`).join('')}
     </nav>
     <section class="section section-tight">
       ${list.length ? `${tracksHTML(shown, { showSeries: true })}
         ${list.length > shown.length ? '<div class="more"><button class="btn btn-ghost" type="button" data-action="more">Show more</button></div>' : ''}`
-        : `<div class="empty empty-sm"><p>${LIB_TABS[tab].empty}</p><p><a class="btn btn-ghost" href="#/">Browse discourses</a></p></div>`}
+        : `<div class="empty empty-sm"><p>${LIB_TABS[tab].empty}</p><p><a class="btn btn-ghost" href="/">Browse discourses</a></p></div>`}
     </section>`;
 }
 
 function viewNotFound() {
   document.title = `Not found · ${CONFIG.siteName}`;
-  return `<div class="empty"><h2>That page isn't here</h2><p><a class="btn btn-ghost" href="#/">Back to the library</a></p></div>`;
+  return `<div class="empty"><h2>That page isn't here</h2><p><a class="btn btn-ghost" href="/">Back to the library</a></p></div>`;
 }
 
 /* ================= router ================= */
@@ -582,16 +491,20 @@ function viewNotFound() {
 const view = $('#view');
 const input = $('#q');
 
+/** Pages: /   /search?q=…   /series/<slug>   /master/<slug>   /library/<tab> */
 function parseRoute() {
-  const raw = location.hash.replace(/^#\/?/, '');
-  const [name = '', ...rest] = raw.split('/');
-  let arg = rest.join('/');
-  try {
-    arg = decodeURIComponent(arg);
-  } catch {
-    /* keep raw */
-  }
-  return { name, arg };
+  const [name = '', ...rest] = location.pathname
+    .split('/')
+    .filter(Boolean)
+    .map((part) => {
+      try {
+        return decodeURIComponent(part);
+      } catch {
+        return part;
+      }
+    });
+  if (name === 'search') return { name, arg: new URLSearchParams(location.search).get('q') ?? '' };
+  return { name, arg: rest.join('/') };
 }
 
 function render({ keepFocus = false } = {}) {
@@ -609,7 +522,8 @@ function render({ keepFocus = false } = {}) {
   else if (name === 'series') html = viewSeries(arg);
   else if (name === 'master') html = viewMaster(arg);
   else if (name === 'library') html = viewLibrary(arg);
-  else html = viewHome();
+  else if (name === '' || name === 'search') html = viewHome();
+  else html = viewNotFound();
   view.innerHTML = html;
 
   if (refocus) view.querySelector(refocus)?.focus({ preventScroll: true });
@@ -631,20 +545,47 @@ function scheduleRender() {
   });
 }
 
-let lastHref = location.href;
+// Pages change without reloading (so audio keeps playing). Scroll positions are
+// restored by us, because the page is re-rendered after Back/Forward.
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 let navCount = 0;
-function onNavigate() {
-  if (location.href === lastHref) return;
-  lastHref = location.href;
-  navCount++;
+
+function rememberScroll() {
+  history.replaceState({ ...(history.state ?? {}), scroll: window.scrollY }, '');
+}
+
+/** Go to an address inside the site. */
+function go(url, { replace = false } = {}) {
+  const target = new URL(url, location.href);
+  const path = target.pathname + target.search;
+  if (path === location.pathname + location.search) {
+    window.scrollTo(0, 0);
+    return;
+  }
+  rememberScroll();
+  if (replace) history.replaceState({}, '', path);
+  else {
+    history.pushState({}, '', path);
+    navCount++;
+  }
+  showRoute(0);
+}
+
+function showRoute(scrollY) {
   state.limit = CONFIG.pageSize;
   state.allSeries = false;
   closeSheet({ restoreFocus: false });
   render();
-  window.scrollTo(0, 0);
+  window.scrollTo(0, scrollY);
 }
-window.addEventListener('hashchange', onNavigate);
-window.addEventListener('popstate', onNavigate);
+window.addEventListener('popstate', (e) => showRoute(e.state?.scroll ?? 0));
+
+/** A plain left-click on a link to another page of this site. */
+function isInternalLink(a, e) {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return false;
+  if ((a.target && a.target !== '_self') || a.hasAttribute('download')) return false;
+  return new URL(a.href, location.href).origin === location.origin;
+}
 
 let searchTimer;
 input.addEventListener('input', () => {
@@ -654,16 +595,16 @@ input.addEventListener('input', () => {
     const q = input.value.trim();
     const onSearch = parseRoute().name === 'search';
     if (q) {
-      const url = `#/search/${encodeURIComponent(q)}`;
-      if (onSearch) history.replaceState(null, '', url);
+      const url = `/search?q=${encodeURIComponent(q)}`;
+      if (onSearch) history.replaceState(history.state, '', url);
       else {
-        history.pushState(null, '', url);
+        rememberScroll();
+        history.pushState({}, '', url);
         navCount++;
       }
     } else if (onSearch) {
-      history.replaceState(null, '', '#/');
+      history.replaceState({}, '', '/');
     } else return;
-    lastHref = location.href;
     state.limit = CONFIG.pageSize;
     state.allSeries = false;
     render();
@@ -1179,7 +1120,7 @@ accountBtn.addEventListener('click', () => {
   if (!cloud.user) return signIn();
   openMenu(accountBtn, [
     { header: [cloud.user.name, cloud.user.email].filter(Boolean).join(' · ') || 'Signed in' },
-    { href: '#/library', icon: ICON.library, label: 'My library' },
+    { href: '/library', icon: ICON.library, label: 'My library' },
     { act: 'sign-out', icon: ICON.signOut, label: 'Sign out' },
   ]);
 });
@@ -1237,6 +1178,14 @@ document.addEventListener('click', (e) => {
     onMenuAction(menuItem.dataset.menuAct, menuItem.dataset.key, menuItem.dataset.value);
     return;
   }
+  // Links to other pages of this site switch in place, without a reload, so playback continues.
+  const link = el.closest('a[href]');
+  if (link && !link.matches('[data-action="nav-back"]') && isInternalLink(link, e)) {
+    e.preventDefault();
+    closeMenu();
+    go(link.getAttribute('href'));
+    return;
+  }
   if (el.closest('.menu a')) return closeMenu();
 
   const dl = el.closest('[data-dl]');
@@ -1289,7 +1238,6 @@ document.addEventListener('click', (e) => {
       case 'close': return closePlayer();
       case 'sheet-open': return openSheet();
       case 'sheet-close': return closeSheet();
-      case 'sheet-close-nav': return closeSheet({ restoreFocus: false }); // the link navigates
       case 'mark-current':
         if (P.t) library.setListened(P.t.key, !library.get(P.t.key).l);
         return;
@@ -1318,7 +1266,7 @@ document.addEventListener('click', (e) => {
       case 'nav-back':
         e.preventDefault();
         if (navCount > 0) history.back();
-        else location.hash = '#/';
+        else go('/');
         return;
     }
   }
@@ -1423,6 +1371,13 @@ themeBtn.addEventListener('click', () => {
 darkQuery.addEventListener('change', paintThemeBtn);
 
 /* ================= boot ================= */
+
+// Links from before real addresses existed ("…/#/series/x") move to the real address.
+if (location.hash.startsWith('#/')) {
+  const [name = '', ...rest] = location.hash.slice(2).split('/');
+  const arg = rest.join('/');
+  history.replaceState({}, '', name === 'search' ? `/search?q=${arg}` : `/${[name, arg].filter(Boolean).join('/')}`);
+}
 
 // Keep jumps (e.g. A–Z) from landing under the sticky header, whose height differs on phones.
 const topbar = $('#topbar');

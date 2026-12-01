@@ -1,5 +1,8 @@
 export const CONFIG = {
   siteName: 'Discourse Library',
+  // The site's public address. Used for search-engine links, the sitemap and link previews.
+  // Change it if you move to your own domain.
+  siteUrl: 'https://oshoaudio.vercel.app',
   source: 'https://oshoworld.com',
 
   // What the Download buttons do:

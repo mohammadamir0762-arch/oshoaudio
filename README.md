@@ -22,15 +22,17 @@ oshoworld.com. This project keeps only a small list of titles and links
   Without it, everything still works and is saved in the visitor's browser.
 
 ```
-public/                     ← the website (static: deploy this folder)
+public/                     ← the website
   index.html, styles.css
-  js/config.js              ← settings (site name, download mode, sign-in keys)
+  js/config.js              ← settings (site name & address, download mode, sign-in keys)
   js/app.js                 ← pages, search, player
+  js/shared.js              ← helpers shared with the page generator
   js/library.js             ← progress & marks (saved in the browser)
   js/cloud.js               ← optional Google sign-in + sync (Firebase)
   data/catalog.json         ← the discourse list
+scripts/build.mjs           ← builds dist/: a real page per series & master, sitemap, robots.txt
 scripts/sync.mjs            ← rebuilds catalog.json from oshoworld.com
-scripts/serve.mjs           ← local dev server
+scripts/serve.mjs           ← local server
 firebase/firestore.rules    ← database security rules for sign-in sync
 .github/workflows/sync-catalog.yml  ← weekly auto-refresh of the catalog
 ```
@@ -40,8 +42,22 @@ There are no dependencies, so no `npm install` is needed. You only need Node 18 
 ## Run locally
 
 ```bash
-npm run dev      # → http://localhost:5173
+npm run dev       # → http://localhost:5173  (edit files in public/ and refresh)
+npm run preview   # builds dist/ and serves it exactly as Vercel will
 ```
+
+## Pages and search engines
+
+Every page has a real address: `/series/<slug>`, `/master/<slug>`, `/search?q=…` and
+`/library/<tab>`. Old `#/…` links redirect automatically. Moving between pages doesn't reload
+the site, so playback continues.
+
+`npm run build` (which Vercel runs on every deploy) writes a ready-made HTML page for the home
+page, each of the ~350 series and each master. Each page has its own title, description, link
+preview image, structured data and the full list of discourses, so Google and WhatsApp previews
+see real content. It also writes `sitemap.xml` and `robots.txt`.
+
+If you move to your own domain, change `siteUrl` in `public/js/config.js`.
 
 ## Refresh the discourse list
 
@@ -102,14 +118,17 @@ day while the site keeps working, or you can switch to the pay-as-you-go plan, w
 
 `public/` is a plain static site with hash-based routes (`#/series/...`), so no server is needed.
 
-**Vercel** (set up via `vercel.json`): on vercel.com, choose **Add New → Project**, import this
-GitHub repo, and click **Deploy**; the defaults are correct. Every push to `main` redeploys,
-including the weekly catalog update from the GitHub Action.
+**Vercel** (set up via `vercel.json`, which runs `scripts/build.mjs` and serves `dist/`):
+on vercel.com, choose **Add New → Project**, import this GitHub repo, and click **Deploy**; the
+defaults are correct. Every push to `main` redeploys and regenerates the pages, including the
+weekly catalog update from the GitHub Action.
 
 After the first deploy, add the site's address (e.g. `your-project.vercel.app`) in Firebase under
 **Authentication → Settings → Authorized domains**, or Google sign-in will be refused there.
 
-Any other static host works too (Netlify, Cloudflare Pages, GitHub Pages): publish the `public` folder.
+Other static hosts work too: run `npm run build` and publish `dist/`. They need the same
+three rules as `vercel.json`: clean URLs, `/search` and `/library/*` served by `index.html`,
+and `404.html` for missing pages.
 
 ## Settings (`public/js/config.js`)
 

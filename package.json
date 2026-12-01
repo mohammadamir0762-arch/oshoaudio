@@ -5,7 +5,9 @@
   "description": "Search, stream and download Osho's audio discourses — a new UI over the oshoworld.com archive.",
   "type": "module",
   "scripts": {
-    "dev": "node scripts/serve.mjs",
+    "dev": "node scripts/serve.mjs public --spa",
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/build.mjs && node scripts/serve.mjs dist",
     "sync": "node scripts/sync.mjs"
   },
   "engines": {

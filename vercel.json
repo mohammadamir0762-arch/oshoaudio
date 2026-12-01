@@ -1,5 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "outputDirectory": "public"
+  "buildCommand": "node scripts/build.mjs",
+  "outputDirectory": "dist",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "rewrites": [
+    { "source": "/search", "destination": "/index.html" },
+    { "source": "/library", "destination": "/index.html" },
+    { "source": "/library/:tab", "destination": "/index.html" }
+  ]
 }
